@@ -1,0 +1,11 @@
+node_modules
+dist
+/data
+.freebuff/
+.gemini/
+.claude/
+.cursor/
+.env
+.env.*
+*.log
+.DS_Store

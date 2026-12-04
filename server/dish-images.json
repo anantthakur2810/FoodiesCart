@@ -1,0 +1,272 @@
+{
+  "dishes": [
+    {
+      "name": "Butter Chicken",
+      "file": "/images/dishes/butter-chicken.jpg",
+      "credit": "Mack Male from Edmonton, AB, Canada",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Butter_Chicken_(2446546141).jpg"
+    },
+    {
+      "name": "Paneer Tikka Masala",
+      "file": "/images/dishes/paneer-tikka-masala.jpg",
+      "credit": "Gpkp",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Paneer_Tikka_Masala_(2026)_01.jpg"
+    },
+    {
+      "name": "Hyderabadi Chicken Biryani",
+      "file": "/images/dishes/chicken-biryani.jpg",
+      "credit": "Garrett Ziegler from New York, United States",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Hyderabadi_Chicken_Biryani.jpg"
+    },
+    {
+      "name": "Veg Dum Biryani",
+      "file": "/images/dishes/veg-biryani.jpg",
+      "credit": "Daniele Pugliesi",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Mixed_vegetable_biryani_(side).JPG"
+    },
+    {
+      "name": "Garlic Butter Naan",
+      "file": "/images/dishes/garlic-naan.jpg",
+      "credit": "Dr. Raju Kasambe",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Garlic_Butter_Naan_Food_by_Ms_Ujwala_Kasambe_DSCN1136_(1).jpg"
+    },
+    {
+      "name": "Tandoori Platter",
+      "file": "/images/dishes/tandoori-platter.jpg",
+      "credit": "User:Quadell",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Tandoori_Chicken-2.jpg"
+    },
+    {
+      "name": "Mango Lassi",
+      "file": "/images/dishes/mango-lassi.jpg",
+      "credit": "Rohini1234",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Lassi_and_Bomaby_Biscuits.JPG"
+    },
+    {
+      "name": "Gulab Jamun",
+      "file": "/images/dishes/gulab-jamun.jpg",
+      "credit": "Avinashvh1n1",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Gulab_Jamun_-_Best_dessert.JPG"
+    },
+    {
+      "name": "Classic Smash Burger",
+      "file": "/images/dishes/smash-burger.jpg",
+      "credit": "Renee Comet (photographer)",
+      "license": "Public domain",
+      "source": "https://commons.wikimedia.org/wiki/File:Cheeseburger.jpg"
+    },
+    {
+      "name": "Double Cheese Melt",
+      "file": "/images/dishes/double-cheese-burger.jpg",
+      "credit": "Jan Helebrant",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Food_burger_001_beef_with_fried_egg_and_bacon.jpg"
+    },
+    {
+      "name": "Crispy Chicken Burger",
+      "file": "/images/dishes/chicken-burger.jpg",
+      "credit": "Kurt Kaiser",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Fried_chicken_burger_.jpg"
+    },
+    {
+      "name": "Peri Peri Fries",
+      "file": "/images/dishes/peri-peri-fries.jpg",
+      "credit": "Tony Webster from Minneapolis, Minnesota, United States",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Truffle_oil_french_fries_(33024792848).jpg"
+    },
+    {
+      "name": "Crunchy Onion Rings",
+      "file": "/images/dishes/onion-rings.jpg",
+      "credit": "Jess Sawrey from Los Angeles, California, USA",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Flickr_pancakejess_677476794--Onion_rings.jpg"
+    },
+    {
+      "name": "Buffalo Wings",
+      "file": "/images/dishes/buffalo-wings.jpg",
+      "credit": "stef yau",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Homemade_buffalo_wings.jpg"
+    },
+    {
+      "name": "Salted Chocolate Shake",
+      "file": "/images/dishes/chocolate-shake.jpg",
+      "credit": "cyclonebill from Copenhagen, Denmark",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Milkshake_med_banan,_kaffe_og_chokolade.jpg"
+    },
+    {
+      "name": "Spicy Miso Ramen",
+      "file": "/images/dishes/miso-ramen.jpg",
+      "credit": "毒島みるく",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Miso_ramen_of_Aji-no-tokedai.jpg"
+    },
+    {
+      "name": "Chicken Katsu Curry",
+      "file": "/images/dishes/katsu-curry.jpg",
+      "credit": "avlxyz",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Katsu_curry_by_avlxyz.jpg"
+    },
+    {
+      "name": "Salmon Poke Bowl",
+      "file": "/images/dishes/salmon-poke.jpg",
+      "credit": "Pokebros",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Salmon_Poke.jpg"
+    },
+    {
+      "name": "Vegetable Gyoza",
+      "file": "/images/dishes/gyoza.jpg",
+      "credit": "bob walker from London, UK",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Gyoza_(48924011371).jpg"
+    },
+    {
+      "name": "Salted Edamame",
+      "file": "/images/dishes/edamame.jpg",
+      "credit": "jark",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Edamame_by_jark.jpg"
+    },
+    {
+      "name": "Matcha Cheesecake",
+      "file": "/images/dishes/matcha-cheesecake.jpg",
+      "credit": "Andy Li",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Matcha_cheese_cake_-_Coffee_at_33_2024-02-23.jpg"
+    },
+    {
+      "name": "Buddha Bowl",
+      "file": "/images/dishes/buddha-bowl.jpg",
+      "credit": "TorbeyCharbel",
+      "license": "CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Healthy_quinoa_salad_with_dried_fruit.jpg"
+    },
+    {
+      "name": "Grilled Chicken Salad",
+      "file": "/images/dishes/chicken-salad.jpg",
+      "credit": "PattayaPatrol",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:DSC_7112_A_plate_of_grilled_chicken_Caesar_salad_on_a_table_set_for_dinner_with_glasses_of_red_wine_and_soft_candlelight_in_the_background.jpg"
+    },
+    {
+      "name": "Smashed Avocado Toast",
+      "file": "/images/dishes/avocado-toast.jpg",
+      "credit": "Sarah Stierch",
+      "license": "CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Avocado_toast_at_the_girl_%26_the_fig_-_Sarah_Stierch.jpg"
+    },
+    {
+      "name": "Quinoa Power Wrap",
+      "file": "/images/dishes/quinoa-wrap.jpg",
+      "credit": "Suzette - www.suzette.nu from Arnhem, Netherlands",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Vegetables-filled_wrap_-_Vegan_(4724722231).jpg"
+    },
+    {
+      "name": "Cold Pressed Sunrise",
+      "file": "/images/dishes/carrot-juice.jpg",
+      "credit": "Salix",
+      "license": "CC BY 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:GlassOfJuice_and_carrots.JPG"
+    },
+    {
+      "name": "Peanut Butter Smoothie",
+      "file": "/images/dishes/smoothie.jpg",
+      "credit": "Personal Creations",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Kid_friendly_green_smoothie_in_a_personalized_glass_with_spinach,_Greek_yogurt,_frozen_blueberries,_blackberries_and_strawberries_and_berries,_banana_in_a_glass_bowl_on_a_wood_table_(16225943125).jpg"
+    },
+    {
+      "name": "Margherita",
+      "file": "/images/dishes/margherita.jpg",
+      "credit": "Valerio Capello at English Wikipedia",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Eq_it-na_pizza-margherita_sep2005_sml.jpg"
+    },
+    {
+      "name": "Pepperoni Punch",
+      "file": "/images/dishes/pepperoni-pizza.jpg",
+      "credit": "Andy Li",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pepperoni_pizza-_boella_co._2024-02-17.jpg"
+    },
+    {
+      "name": "Truffle Mushroom Pizza",
+      "file": "/images/dishes/mushroom-pizza.jpg",
+      "credit": "stu_spivack",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Mushroom_pizza_(3407142083).jpg"
+    },
+    {
+      "name": "Garlic Breadsticks",
+      "file": "/images/dishes/garlic-bread.jpg",
+      "credit": "4028mdk09",
+      "license": "CC BY-SA 3.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Knoblauchbaguette_August_2012.JPG"
+    },
+    {
+      "name": "Chicken Alfredo Pasta",
+      "file": "/images/dishes/alfredo-pasta.jpg",
+      "credit": "Robert Banh",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Fettuccine_Alfredo.jpg"
+    },
+    {
+      "name": "Classic Tiramisu",
+      "file": "/images/dishes/tiramisu.jpg",
+      "credit": "Javier Lastras",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Dessert_Tiramisu.jpg"
+    }
+  ],
+  "covers": [
+    {
+      "store": "Spice Route",
+      "file": "/images/covers/spice-route.jpg",
+      "credit": "Gunjanpatel10",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Indian_Mixed_Thali_Barcelona_Special.jpg"
+    },
+    {
+      "store": "Burger Barn",
+      "file": "/images/covers/burger-barn.jpg",
+      "credit": "The original uploader was Y6y6y6 at English Wikipedia.",
+      "license": "Public domain",
+      "source": "https://commons.wikimedia.org/wiki/File:Burger_and_fries_(1).jpg"
+    },
+    {
+      "store": "Tokyo Bowl",
+      "file": "/images/covers/tokyo-bowl.jpg",
+      "credit": "Guilhem Vellut from Paris, France",
+      "license": "CC BY 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Shoyu_Ramen,_Kodawari_Ramen,_Paris_002.jpg"
+    },
+    {
+      "store": "Green Leaf",
+      "file": "/images/covers/green-leaf.jpg",
+      "credit": "Henrique Félix henriquefelix",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Salad_Bowl_(Unsplash).jpg"
+    },
+    {
+      "store": "Napoli Pizza Co.",
+      "file": "/images/covers/napoli.jpg",
+      "credit": "Robot8A",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Pizza_Napoletana_in_Pompei,_Italy.jpg"
+    }
+  ]
+}
