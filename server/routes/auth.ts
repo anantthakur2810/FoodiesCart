@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { clearSession, currentStore, currentUser, issueSession, requireStore, requireUser, storeById } from "../auth";
-import { one, publicStore, run } from "../db";
-import { rateLimit } from "../ratelimit";
-import { email as emailSchema, HttpError, parse, password as passwordSchema, readJson } from "../validate";
+import { clearSession, currentStore, currentUser, issueSession, requireStore, requireUser, storeById } from "../auth.ts";
+import { hashPassword, verifyPassword } from "../crypto.ts";
+import { one, publicStore, run } from "../db.ts";
+import { rateLimit } from "../ratelimit.ts";
+import { email as emailSchema, HttpError, parse, password as passwordSchema, readJson } from "../validate.ts";
 
 export const authRoutes = new Hono();
 
@@ -13,7 +14,7 @@ const ipKey = (c: any) =>
 // A throwaway hash so unknown emails take the same time to reject.
 let decoyHash: string | null = null;
 async function decoy() {
-  if (!decoyHash) decoyHash = await Bun.password.hash("not-a-real-password", { algorithm: "argon2id" });
+  if (!decoyHash) decoyHash = await hashPassword("not-a-real-password");
   return decoyHash;
 }
 
@@ -34,12 +35,12 @@ authRoutes.post("/auth/register", async (c) => {
     await readJson(c),
   );
 
-  if (one("SELECT id FROM users WHERE email = ?", body.email)) {
+  if (await one("SELECT id FROM users WHERE email = ?", body.email)) {
     throw new HttpError(409, "An account with that email already exists. Try signing in.");
   }
 
-  const hash = await Bun.password.hash(body.password, { algorithm: "argon2id" });
-  const result = run(
+  const hash = await hashPassword(body.password);
+  const result = await run(
     "INSERT INTO users (name, email, password_hash, phone, created_at) VALUES (?, ?, ?, ?, ?)",
     body.name,
     body.email,
@@ -48,8 +49,8 @@ authRoutes.post("/auth/register", async (c) => {
     Date.now(),
   );
   const id = Number(result.lastInsertRowid);
-  issueSession(c, "user", id);
-  return c.json({ user: publicUser(id) }, 201);
+  await issueSession(c, "user", id);
+  return c.json({ user: await publicUser(id) }, 201);
 });
 
 authRoutes.post("/auth/login", async (c) => {
@@ -59,28 +60,28 @@ authRoutes.post("/auth/login", async (c) => {
     await readJson(c),
   );
 
-  const row = one<{ id: number; password_hash: string }>(
+  const row = await one<{ id: number; password_hash: string }>(
     "SELECT id, password_hash FROM users WHERE email = ?",
     body.email,
   );
   if (!row) {
-    await Bun.password.verify(body.password, await decoy());
+    await verifyPassword(body.password, await decoy());
     throw new HttpError(401, "Email or password is incorrect.");
   }
-  const ok = await Bun.password.verify(body.password, row.password_hash);
+  const ok = await verifyPassword(body.password, row.password_hash);
   if (!ok) throw new HttpError(401, "Email or password is incorrect.");
 
-  issueSession(c, "user", row.id);
-  return c.json({ user: publicUser(row.id) });
+  await issueSession(c, "user", row.id);
+  return c.json({ user: await publicUser(row.id) });
 });
 
-authRoutes.post("/auth/logout", (c) => {
-  clearSession(c, "user");
+authRoutes.post("/auth/logout", async (c) => {
+  await clearSession(c, "user");
   return c.json({ ok: true });
 });
 
-authRoutes.get("/auth/me", (c) => {
-  const user = currentUser(c);
+authRoutes.get("/auth/me", async (c) => {
+  const user = await currentUser(c);
   return c.json({ user });
 });
 
@@ -93,15 +94,15 @@ authRoutes.patch("/auth/me", requireUser, async (c) => {
     }),
     await readJson(c),
   );
-  const user = currentUser(c)!;
-  run(
+  const user = (await currentUser(c))!;
+  await run(
     "UPDATE users SET name = COALESCE(?, name), phone = COALESCE(?, phone), address = COALESCE(?, address) WHERE id = ?",
     body.name ?? null,
     body.phone ?? null,
     body.address ?? null,
     user.id,
   );
-  return c.json({ user: publicUser(user.id) });
+  return c.json({ user: await publicUser(user.id) });
 });
 
 /* --------------------------------- stores -------------------------------- */
@@ -121,12 +122,12 @@ authRoutes.post("/store/auth/register", async (c) => {
     await readJson(c),
   );
 
-  if (one("SELECT id FROM stores WHERE email = ?", body.email)) {
+  if (await one("SELECT id FROM stores WHERE email = ?", body.email)) {
     throw new HttpError(409, "A store with that email already exists. Try signing in.");
   }
 
-  const hash = await Bun.password.hash(body.password, { algorithm: "argon2id" });
-  const result = run(
+  const hash = await hashPassword(body.password);
+  const result = await run(
     `INSERT INTO stores (name, email, owner_name, password_hash, phone, cuisine, description, address,
                          emoji, accent, rating, eta_minutes, delivery_fee, min_order, is_open, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, '🍽️', 'spice', 4.5, 30, 29, 149, 0, ?)`,
@@ -141,8 +142,8 @@ authRoutes.post("/store/auth/register", async (c) => {
     Date.now(),
   );
   const id = Number(result.lastInsertRowid);
-  issueSession(c, "store", id);
-  return c.json({ store: publicStore(storeById(id)) }, 201);
+  await issueSession(c, "store", id);
+  return c.json({ store: publicStore(await storeById(id)) }, 201);
 });
 
 authRoutes.post("/store/auth/login", async (c) => {
@@ -152,28 +153,28 @@ authRoutes.post("/store/auth/login", async (c) => {
     await readJson(c),
   );
 
-  const row = one<{ id: number; password_hash: string }>(
+  const row = await one<{ id: number; password_hash: string }>(
     "SELECT id, password_hash FROM stores WHERE email = ?",
     body.email,
   );
   if (!row) {
-    await Bun.password.verify(body.password, await decoy());
+    await verifyPassword(body.password, await decoy());
     throw new HttpError(401, "Store email or password is incorrect.");
   }
-  const ok = await Bun.password.verify(body.password, row.password_hash);
+  const ok = await verifyPassword(body.password, row.password_hash);
   if (!ok) throw new HttpError(401, "Store email or password is incorrect.");
 
-  issueSession(c, "store", row.id);
-  return c.json({ store: publicStore(storeById(row.id)) });
+  await issueSession(c, "store", row.id);
+  return c.json({ store: publicStore(await storeById(row.id)) });
 });
 
-authRoutes.post("/store/auth/logout", (c) => {
-  clearSession(c, "store");
+authRoutes.post("/store/auth/logout", async (c) => {
+  await clearSession(c, "store");
   return c.json({ ok: true });
 });
 
-authRoutes.get("/store/auth/me", (c) => {
-  const store = currentStore(c);
+authRoutes.get("/store/auth/me", async (c) => {
+  const store = await currentStore(c);
   return c.json({ store: store ? publicStore(store) : null });
 });
 
@@ -192,8 +193,8 @@ authRoutes.patch("/store/profile", requireStore, async (c) => {
     }),
     await readJson(c),
   );
-  const store = currentStore(c)!;
-  run(
+  const store = (await currentStore(c))!;
+  await run(
     `UPDATE stores SET
        name = COALESCE(?, name),
        description = COALESCE(?, description),
@@ -216,5 +217,5 @@ authRoutes.patch("/store/profile", requireStore, async (c) => {
     body.min_order ?? null,
     store.id,
   );
-  return c.json({ store: publicStore(currentStore(c)) });
+  return c.json({ store: publicStore(await storeById(store.id)) });
 });

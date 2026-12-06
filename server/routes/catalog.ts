@@ -1,13 +1,13 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { all, one, publicStore } from "../db";
-import { rateLimit } from "../ratelimit";
-import { couponDiscount, findCoupon, round2 } from "../pricing";
-import { parse, readJson } from "../validate";
+import { all, one, publicStore } from "../db.ts";
+import { rateLimit } from "../ratelimit.ts";
+import { couponDiscount, findCoupon, round2 } from "../pricing.ts";
+import { parse, readJson } from "../validate.ts";
 
 export const catalogRoutes = new Hono();
 
-catalogRoutes.get("/stores", (c) => {
+catalogRoutes.get("/stores", async (c) => {
   const q = (c.req.query("q") ?? "").trim().toLowerCase();
   const cuisine = (c.req.query("cuisine") ?? "").trim();
   const openOnly = c.req.query("open") === "1";
@@ -30,35 +30,39 @@ catalogRoutes.get("/stores", (c) => {
   if (openOnly) sql += " AND s.is_open = 1";
   sql += " ORDER BY s.rating DESC, s.name ASC";
 
-  return c.json({ stores: all(sql, ...params) });
+  return c.json({ stores: await all(sql, ...params) });
 });
 
-catalogRoutes.get("/cuisines", (c) => {
-  const rows = all<{ cuisine: string }>(
+catalogRoutes.get("/cuisines", async (c) => {
+  const rows = await all<{ cuisine: string }>(
     "SELECT DISTINCT cuisine FROM stores ORDER BY cuisine",
   );
   return c.json({ cuisines: rows.map((r) => r.cuisine) });
 });
 
-catalogRoutes.get("/stores/:id", (c) => {
-  const store = one(
+catalogRoutes.get("/stores/:id", async (c) => {
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    return c.json({ error: "That restaurant doesn't exist." }, 404);
+  }
+  const store = await one(
     `SELECT id, name, cuisine, description, address, emoji, cover, accent, rating, eta_minutes,
             delivery_fee, min_order, is_open, discount_text
      FROM stores WHERE id = ?`,
-    Number(c.req.param("id")),
+    id,
   );
   if (!store) return c.json({ error: "That restaurant doesn't exist." }, 404);
-  const items = all(
+  const items = await all(
     `SELECT id, store_id, name, description, price, category, emoji, image, image_credit,
             is_veg, is_popular, is_available
      FROM menu_items WHERE store_id = ? ORDER BY is_available DESC, is_popular DESC, name ASC`,
-    Number(c.req.param("id")),
+    id,
   );
   return c.json({ store: publicStore(store), items });
 });
 
-catalogRoutes.get("/popular", (c) => {
-  const items = all(
+catalogRoutes.get("/popular", async (c) => {
+  const items = await all(
     `SELECT m.id, m.store_id, m.name, m.description, m.price, m.category, m.emoji, m.image,
             m.is_veg, m.is_popular, s.name AS store_name, s.eta_minutes, s.rating
      FROM menu_items m
@@ -70,8 +74,8 @@ catalogRoutes.get("/popular", (c) => {
   return c.json({ items });
 });
 
-catalogRoutes.get("/coupons", (c) => {
-  const coupons = all(
+catalogRoutes.get("/coupons", async (c) => {
+  const coupons = await all(
     `SELECT id, code, description, type, value, min_order, max_discount, expires_at, usage_limit, used_count
      FROM coupons
      WHERE is_active = 1 AND (expires_at IS NULL OR expires_at > ?)
@@ -93,7 +97,7 @@ catalogRoutes.post("/coupons/validate", async (c) => {
     await readJson(c),
   );
 
-  const coupon = findCoupon(body.code, body.storeId ?? null);
+  const coupon = await findCoupon(body.code, body.storeId ?? null);
   if (body.subtotal < coupon.min_order) {
     return c.json(
       {

@@ -1,5 +1,6 @@
-import { all, one, run } from "./db";
-import dishImages from "./dish-images.json";
+import { hashPassword } from "./crypto.ts";
+import { all, one, run } from "./db.ts";
+import dishImages from "./dish-images.json" with { type: "json" };
 
 type SeedItem = {
   name: string;
@@ -169,14 +170,14 @@ const coverByStore = new Map(
 );
 
 export async function seedIfEmpty() {
-  const existing = one<{ n: number }>("SELECT COUNT(*) AS n FROM stores");
+  const existing = await one<{ n: number }>("SELECT COUNT(*) AS n FROM stores");
   if (existing && existing.n > 0) return;
 
   const now = Date.now();
-  const customerHash = await Bun.password.hash("Foodies123!", { algorithm: "argon2id" });
-  const storeHash = await Bun.password.hash("Kitchen123!", { algorithm: "argon2id" });
+  const customerHash = await hashPassword("Foodies123!");
+  const storeHash = await hashPassword("Kitchen123!");
 
-  run(
+  await run(
     "INSERT INTO users (name, email, password_hash, phone, address, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     "Aditi Rao",
     "aditi@foodiescart.test",
@@ -185,39 +186,41 @@ export async function seedIfEmpty() {
     "42 Jasmine Apartments, 5th Block, Koramangala, Bengaluru 560095",
     now,
   );
-  const userId = Number(one<{ id: number }>("SELECT id FROM users WHERE email = ?", "aditi@foodiescart.test")!.id);
+  const userId = Number((await one<{ id: number }>("SELECT id FROM users WHERE email = ?", "aditi@foodiescart.test"))!.id);
 
-  const insertStore = (k: (typeof KITCHENS)[number]) =>
+  const insertStore = async (k: (typeof KITCHENS)[number]) =>
     Number(
-      run(
-        `INSERT INTO stores (name, email, owner_name, password_hash, phone, cuisine, description, address,
-                             emoji, cover, accent, rating, eta_minutes, delivery_fee, min_order, is_open, discount_text, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-        k.name,
-        k.email,
-        k.ownerName,
-        storeHash,
-        "+91 90000 00000",
-        k.cuisine,
-        k.description,
-        k.address,
-        k.emoji,
-        coverByStore.get(k.name) ?? null,
-        k.accent,
-        k.rating,
-        k.eta,
-        k.fee,
-        k.minOrder,
-        k.discount,
-        now,
+      (
+        await run(
+          `INSERT INTO stores (name, email, owner_name, password_hash, phone, cuisine, description, address,
+                               emoji, cover, accent, rating, eta_minutes, delivery_fee, min_order, is_open, discount_text, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          k.name,
+          k.email,
+          k.ownerName,
+          storeHash,
+          "+91 90000 00000",
+          k.cuisine,
+          k.description,
+          k.address,
+          k.emoji,
+          coverByStore.get(k.name) ?? null,
+          k.accent,
+          k.rating,
+          k.eta,
+          k.fee,
+          k.minOrder,
+          k.discount,
+          now,
+        )
       ).lastInsertRowid,
     );
 
   for (const kitchen of KITCHENS) {
-    const storeId = insertStore(kitchen);
+    const storeId = await insertStore(kitchen);
     for (const item of kitchen.items) {
       const photo = photoByName.get(item.name);
-      run(
+      await run(
         `INSERT INTO menu_items (store_id, name, description, price, category, emoji, is_veg, is_popular, is_available, image, image_credit, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
         storeId,
@@ -236,7 +239,7 @@ export async function seedIfEmpty() {
   }
 
   for (const coupon of COUPONS) {
-    run(
+    await run(
       `INSERT INTO coupons (code, description, type, value, min_order, max_discount, usage_limit, used_count, is_active, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
       coupon.code,
@@ -252,44 +255,46 @@ export async function seedIfEmpty() {
   }
 
   // A live order and a completed one so tracking has something to show on first run.
-  const spice = one<{ id: number; eta_minutes: number; delivery_fee: number }>(
+  const spice = (await one<{ id: number; eta_minutes: number; delivery_fee: number }>(
     "SELECT id, eta_minutes, delivery_fee FROM stores WHERE email = ?",
     "spice@foodiescart.test",
-  )!;
-  const demoItems = all<{ id: number; name: string; emoji: string; image: string | null; price: number }>(
+  ))!;
+  const demoItems = await all<{ id: number; name: string; emoji: string; image: string | null; price: number }>(
     "SELECT id, name, emoji, image, price FROM menu_items WHERE store_id = ? LIMIT 2",
     spice.id,
   );
 
-  const makeOrder = (status: string, minutesAgo: number, steps: string[]) => {
+  const makeOrder = async (status: string, minutesAgo: number, steps: string[]) => {
     const subtotal = demoItems.reduce((sum, i) => sum + i.price, 0);
     const tax = Math.round(subtotal * 0.05 * 100) / 100;
     const total = subtotal + spice.delivery_fee + tax;
     const createdAt = now - minutesAgo * 60_000;
     const orderId = Number(
-      run(
-        `INSERT INTO orders (code, user_id, store_id, status, subtotal, discount, delivery_fee, tax, total,
-                             address, phone, notes, payment_method, rider, eta_minutes, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'cod', ?, ?, ?, ?)`,
-        `FC-DEMO${Math.floor(Math.random() * 90 + 10)}`,
-        userId,
-        spice.id,
-        status,
-        subtotal,
-        spice.delivery_fee,
-        tax,
-        total,
-        "42 Jasmine Apartments, 5th Block, Koramangala, Bengaluru 560095",
-        "+91 98765 43210",
-        "Please ring the bell twice.",
-        status === "delivered" ? "Neha K." : "Aarav M.",
-        spice.eta_minutes,
-        createdAt,
-        createdAt,
+      (
+        await run(
+          `INSERT INTO orders (code, user_id, store_id, status, subtotal, discount, delivery_fee, tax, total,
+                               address, phone, notes, payment_method, rider, eta_minutes, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'cod', ?, ?, ?, ?)`,
+          `FC-DEMO${Math.floor(Math.random() * 90 + 10)}`,
+          userId,
+          spice.id,
+          status,
+          subtotal,
+          spice.delivery_fee,
+          tax,
+          total,
+          "42 Jasmine Apartments, 5th Block, Koramangala, Bengaluru 560095",
+          "+91 98765 43210",
+          "Please ring the bell twice.",
+          status === "delivered" ? "Neha K." : "Aarav M.",
+          spice.eta_minutes,
+          createdAt,
+          createdAt,
+        )
       ).lastInsertRowid,
     );
     for (const item of demoItems) {
-      run(
+      await run(
         "INSERT INTO order_items (order_id, item_id, name, emoji, image, price, qty) VALUES (?, ?, ?, ?, ?, ?, 1)",
         orderId,
         item.id,
@@ -299,17 +304,17 @@ export async function seedIfEmpty() {
         item.price,
       );
     }
-    steps.forEach((step, index) => {
-      run(
+    for (let index = 0; index < steps.length; index += 1) {
+      await run(
         "INSERT INTO order_events (order_id, status, note, created_at) VALUES (?, ?, ?, ?)",
         orderId,
-        step,
+        steps[index]!,
         null,
         createdAt + index * 4 * 60_000,
       );
-    });
+    }
   };
 
-  makeOrder("preparing", 9, ["placed", "confirmed", "preparing"]);
-  makeOrder("delivered", 60 * 26, ["placed", "confirmed", "preparing", "out_for_delivery", "delivered"]);
+  await makeOrder("preparing", 9, ["placed", "confirmed", "preparing"]);
+  await makeOrder("delivered", 60 * 26, ["placed", "confirmed", "preparing", "out_for_delivery", "delivered"]);
 }

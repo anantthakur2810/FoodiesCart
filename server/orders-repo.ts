@@ -1,16 +1,18 @@
-import { all, one } from "./db";
-import { orderCode } from "./pricing";
+import { all, one } from "./db.ts";
+import { orderCode } from "./pricing.ts";
 
-export function uniqueOrderCode() {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const code = orderCode();
-    if (!one("SELECT id FROM orders WHERE code = ?", code)) return code;
-  }
-  return `FC-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+export function uniqueOrderCode(): Promise<string> {
+  return (async () => {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const code = orderCode();
+      if (!(await one("SELECT id FROM orders WHERE code = ?", code))) return code;
+    }
+    return `FC-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+  })();
 }
 
-export function orderDetail(id: number) {
-  const order = one<any>(
+export async function orderDetail(id: number) {
+  const order = await one<any>(
     `SELECT o.*, s.name AS store_name, s.emoji AS store_emoji, s.cuisine AS store_cuisine,
             s.address AS store_address, s.phone AS store_phone, u.name AS customer_name, u.email AS customer_email
      FROM orders o
@@ -20,8 +22,8 @@ export function orderDetail(id: number) {
     id,
   );
   if (!order) return null;
-  const items = all("SELECT id, item_id, name, emoji, image, price, qty FROM order_items WHERE order_id = ?", id);
-  const events = all(
+  const items = await all("SELECT id, item_id, name, emoji, image, price, qty FROM order_items WHERE order_id = ?", id);
+  const events = await all(
     "SELECT id, status, note, created_at FROM order_events WHERE order_id = ? ORDER BY created_at ASC, id ASC",
     id,
   );

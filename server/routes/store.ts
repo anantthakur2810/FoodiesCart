@@ -1,11 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { currentStore, requireStore } from "../auth";
-import { all, db, one, run } from "../db";
-import { STATUS_NOTES } from "../orders-repo";
-import { orderDetail } from "../orders-repo";
-import { rateLimit } from "../ratelimit";
-import { HttpError, parse, readJson } from "../validate";
+import { currentStore, requireStore } from "../auth.ts";
+import { all, one, run, transaction } from "../db.ts";
+import { orderDetail, STATUS_NOTES } from "../orders-repo.ts";
+import { rateLimit } from "../ratelimit.ts";
+import { HttpError, parse, readJson } from "../validate.ts";
 
 export const storeRoutes = new Hono();
 
@@ -16,14 +15,14 @@ const NEXT_STATUS: Record<string, string[]> = {
   out_for_delivery: ["delivered"],
 };
 
-storeRoutes.get("/store/orders", requireStore, (c) => {
-  const store = currentStore(c)!;
+storeRoutes.get("/store/orders", requireStore, async (c) => {
+  const store = (await currentStore(c))!;
   const filter = c.req.query("filter") ?? "active";
   let where = "o.store_id = ?";
   if (filter === "active") where += " AND o.status IN ('placed','confirmed','preparing','out_for_delivery')";
   else if (filter === "completed") where += " AND o.status IN ('delivered','cancelled')";
 
-  const orders = all(
+  const orders = await all(
     `SELECT o.id, o.code, o.status, o.total, o.subtotal, o.discount, o.delivery_fee, o.tax,
             o.address, o.phone, o.notes, o.payment_method, o.created_at, o.updated_at, o.rider,
             u.name AS customer_name,
@@ -38,16 +37,19 @@ storeRoutes.get("/store/orders", requireStore, (c) => {
   return c.json({ orders });
 });
 
-storeRoutes.get("/store/orders/:id", requireStore, (c) => {
-  const store = currentStore(c)!;
-  const order = orderDetail(Number(c.req.param("id")));
+storeRoutes.get("/store/orders/:id", requireStore, async (c) => {
+  const store = (await currentStore(c))!;
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, "Order not found.");
+  const order = await orderDetail(id);
   if (!order || order.store_id !== store.id) throw new HttpError(404, "Order not found.");
   return c.json({ order });
 });
 
 storeRoutes.patch("/store/orders/:id/status", requireStore, async (c) => {
-  const store = currentStore(c)!;
+  const store = (await currentStore(c))!;
   const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, "Order not found.");
   const body = parse(
     z.object({
       status: z.enum(["confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"]),
@@ -56,7 +58,7 @@ storeRoutes.patch("/store/orders/:id/status", requireStore, async (c) => {
     await readJson(c),
   );
 
-  const order = one<any>("SELECT * FROM orders WHERE id = ? AND store_id = ?", id, store.id);
+  const order = await one<any>("SELECT * FROM orders WHERE id = ? AND store_id = ?", id, store.id);
   if (!order) throw new HttpError(404, "Order not found.");
 
   const allowed = NEXT_STATUS[order.status] ?? [];
@@ -73,9 +75,9 @@ storeRoutes.patch("/store/orders/:id/status", requireStore, async (c) => {
 
   const note = body.note || STATUS_NOTES[body.status] || null;
 
-  const commit = db.transaction(() => {
-    run("UPDATE orders SET status = ?, rider = ?, updated_at = ? WHERE id = ?", body.status, rider, now, id);
-    run(
+  await transaction(async (tx) => {
+    await tx.run("UPDATE orders SET status = ?, rider = ?, updated_at = ? WHERE id = ?", body.status, rider, now, id);
+    await tx.run(
       "INSERT INTO order_events (order_id, status, note, created_at) VALUES (?, ?, ?, ?)",
       id,
       body.status,
@@ -83,34 +85,33 @@ storeRoutes.patch("/store/orders/:id/status", requireStore, async (c) => {
       now,
     );
   });
-  commit();
 
-  return c.json({ order: orderDetail(id) });
+  return c.json({ order: await orderDetail(id) });
 });
 
-storeRoutes.get("/store/stats", requireStore, (c) => {
-  const store = currentStore(c)!;
+storeRoutes.get("/store/stats", requireStore, async (c) => {
+  const store = (await currentStore(c))!;
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
   const since = startOfDay.getTime();
 
-  const today = one<{ orders: number; revenue: number }>(
+  const today = await one<{ orders: number; revenue: number }>(
     `SELECT COUNT(*) AS orders, COALESCE(SUM(total), 0) AS revenue
      FROM orders WHERE store_id = ? AND created_at >= ? AND status != 'cancelled'`,
     store.id,
     since,
   );
-  const active = one<{ n: number }>(
+  const active = await one<{ n: number }>(
     `SELECT COUNT(*) AS n FROM orders
      WHERE store_id = ? AND status IN ('placed','confirmed','preparing','out_for_delivery')`,
     store.id,
   );
-  const allTime = one<{ orders: number; revenue: number }>(
+  const allTime = await one<{ orders: number; revenue: number }>(
     `SELECT COUNT(*) AS orders, COALESCE(SUM(total), 0) AS revenue
      FROM orders WHERE store_id = ? AND status = 'delivered'`,
     store.id,
   );
-  const menu = one<{ items: number; sold_out: number }>(
+  const menu = await one<{ items: number; sold_out: number }>(
     `SELECT COUNT(*) AS items, COALESCE(SUM(CASE WHEN is_available = 0 THEN 1 ELSE 0 END), 0) AS sold_out
      FROM menu_items WHERE store_id = ?`,
     store.id,
@@ -131,9 +132,9 @@ storeRoutes.get("/store/stats", requireStore, (c) => {
 
 /* ---------------------------------- menu --------------------------------- */
 
-storeRoutes.get("/store/menu", requireStore, (c) => {
-  const store = currentStore(c)!;
-  const items = all(
+storeRoutes.get("/store/menu", requireStore, async (c) => {
+  const store = (await currentStore(c))!;
+  const items = await all(
     `SELECT id, name, description, price, category, emoji, image, image_credit,
             is_veg, is_popular, is_available
      FROM menu_items WHERE store_id = ? ORDER BY category, name`,
@@ -154,9 +155,9 @@ const menuSchema = z.object({
 });
 
 storeRoutes.post("/store/menu", requireStore, async (c) => {
-  const store = currentStore(c)!;
+  const store = (await currentStore(c))!;
   const body = parse(menuSchema, await readJson(c));
-  const result = run(
+  const result = await run(
     `INSERT INTO menu_items (store_id, name, description, price, category, emoji, is_veg, is_popular, is_available, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     store.id,
@@ -172,20 +173,21 @@ storeRoutes.post("/store/menu", requireStore, async (c) => {
   );
   return c.json(
     {
-      item: one("SELECT * FROM menu_items WHERE id = ?", Number(result.lastInsertRowid)),
+      item: await one("SELECT * FROM menu_items WHERE id = ?", Number(result.lastInsertRowid)),
     },
     201,
   );
 });
 
 storeRoutes.patch("/store/menu/:id", requireStore, async (c) => {
-  const store = currentStore(c)!;
+  const store = (await currentStore(c))!;
   const id = Number(c.req.param("id"));
-  const item = one("SELECT id FROM menu_items WHERE id = ? AND store_id = ?", id, store.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, "Dish not found.");
+  const item = await one("SELECT id FROM menu_items WHERE id = ? AND store_id = ?", id, store.id);
   if (!item) throw new HttpError(404, "Dish not found.");
 
   const body = parse(menuSchema.partial(), await readJson(c));
-  run(
+  await run(
     `UPDATE menu_items SET
        name = COALESCE(?, name),
        description = COALESCE(?, description),
@@ -207,20 +209,22 @@ storeRoutes.patch("/store/menu/:id", requireStore, async (c) => {
     id,
     store.id,
   );
-  return c.json({ item: one("SELECT * FROM menu_items WHERE id = ?", id) });
+  return c.json({ item: await one("SELECT * FROM menu_items WHERE id = ?", id) });
 });
 
-storeRoutes.delete("/store/menu/:id", requireStore, (c) => {
-  const store = currentStore(c)!;
-  run("DELETE FROM menu_items WHERE id = ? AND store_id = ?", Number(c.req.param("id")), store.id);
+storeRoutes.delete("/store/menu/:id", requireStore, async (c) => {
+  const store = (await currentStore(c))!;
+  const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, "Dish not found.");
+  await run("DELETE FROM menu_items WHERE id = ? AND store_id = ?", id, store.id);
   return c.json({ ok: true });
 });
 
 /* --------------------------------- coupons -------------------------------- */
 
-storeRoutes.get("/store/coupons", requireStore, (c) => {
-  const store = currentStore(c)!;
-  const coupons = all(
+storeRoutes.get("/store/coupons", requireStore, async (c) => {
+  const store = (await currentStore(c))!;
+  const coupons = await all(
     `SELECT id, code, description, type, value, min_order, max_discount, expires_at, usage_limit,
             used_count, is_active
      FROM coupons WHERE store_id = ? OR store_id IS NULL
@@ -231,8 +235,8 @@ storeRoutes.get("/store/coupons", requireStore, (c) => {
 });
 
 storeRoutes.post("/store/coupons", requireStore, async (c) => {
-  rateLimit(`coupon-create:${currentStore(c)!.id}`, 20, 10 * 60_000);
-  const store = currentStore(c)!;
+  const store = (await currentStore(c))!;
+  rateLimit(`coupon-create:${store.id}`, 20, 10 * 60_000);
   const body = parse(
     z.object({
       code: z
@@ -256,11 +260,11 @@ storeRoutes.post("/store/coupons", requireStore, async (c) => {
     throw new HttpError(400, "Percentage discounts can't exceed 90%.");
   }
   const code = body.code.toUpperCase();
-  if (one("SELECT id FROM coupons WHERE code = ?", code)) {
+  if (await one("SELECT id FROM coupons WHERE code = ?", code)) {
     throw new HttpError(409, "That coupon code already exists.");
   }
 
-  const result = run(
+  const result = await run(
     `INSERT INTO coupons (store_id, code, description, type, value, min_order, max_discount, expires_at,
                           usage_limit, used_count, is_active, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
@@ -275,15 +279,16 @@ storeRoutes.post("/store/coupons", requireStore, async (c) => {
     body.usageLimit ?? null,
     Date.now(),
   );
-  return c.json({ coupon: one("SELECT * FROM coupons WHERE id = ?", Number(result.lastInsertRowid)) }, 201);
+  return c.json({ coupon: await one("SELECT * FROM coupons WHERE id = ?", Number(result.lastInsertRowid)) }, 201);
 });
 
 storeRoutes.patch("/store/coupons/:id", requireStore, async (c) => {
-  const store = currentStore(c)!;
+  const store = (await currentStore(c))!;
   const id = Number(c.req.param("id"));
-  const coupon = one<any>("SELECT * FROM coupons WHERE id = ? AND store_id = ?", id, store.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, "Coupon not found.");
+  const coupon = await one<any>("SELECT * FROM coupons WHERE id = ? AND store_id = ?", id, store.id);
   if (!coupon) throw new HttpError(404, "Coupon not found.");
   const body = parse(z.object({ isActive: z.boolean() }), await readJson(c));
-  run("UPDATE coupons SET is_active = ? WHERE id = ?", body.isActive ? 1 : 0, id);
-  return c.json({ coupon: one("SELECT * FROM coupons WHERE id = ?", id) });
+  await run("UPDATE coupons SET is_active = ? WHERE id = ?", body.isActive ? 1 : 0, id);
+  return c.json({ coupon: await one("SELECT * FROM coupons WHERE id = ?", id) });
 });

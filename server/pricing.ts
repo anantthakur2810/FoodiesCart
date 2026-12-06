@@ -1,5 +1,5 @@
-import { HttpError } from "./validate";
-import { one } from "./db";
+import { HttpError } from "./validate.ts";
+import { one } from "./db.ts";
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -27,10 +27,10 @@ export function couponDiscount(coupon: Coupon, subtotal: number) {
 }
 
 /** Loads and validates a coupon for a given store. Throws HttpError with a friendly reason. */
-export function findCoupon(rawCode: string, storeId: number | null): Coupon {
+export async function findCoupon(rawCode: string, storeId: number | null): Promise<Coupon> {
   const code = rawCode.trim().toUpperCase();
   if (!code) throw new HttpError(400, "Enter a coupon code.");
-  const coupon = one<Coupon>("SELECT * FROM coupons WHERE UPPER(code) = ?", code);
+  const coupon = await one<Coupon>("SELECT * FROM coupons WHERE UPPER(code) = ?", code);
   if (!coupon) throw new HttpError(400, "We couldn't find that coupon code.");
   if (!coupon.is_active) throw new HttpError(400, "That coupon is no longer active.");
   if (coupon.expires_at && coupon.expires_at < Date.now())

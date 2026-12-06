@@ -1,95 +1,28 @@
-import { Hono } from "hono";
-import { mkdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import "./db";
-import { authRoutes } from "./routes/auth";
-import { catalogRoutes } from "./routes/catalog";
-import { orderRoutes } from "./routes/orders";
-import { storeRoutes } from "./routes/store";
-import { seedIfEmpty } from "./seed";
-import { HttpError } from "./validate";
-import { RateLimitError } from "./ratelimit";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join } from "node:path";
+import { createApiApp, ensureReady } from "./app.ts";
 
-const PORT = Number(process.env.FOODIESCART_PORT ?? 3001);
+const PORT = Number(process.env.PORT ?? process.env.FOODIESCART_PORT ?? 3001);
 const DIST = join(process.cwd(), "dist");
 const PROD = process.env.NODE_ENV === "production";
 
-await seedIfEmpty();
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+};
 
-const app = new Hono();
+await ensureReady();
 
-/* ------------------------------ security layer ---------------------------- */
-
-app.use("*", async (c, next) => {
-  await next();
-
-  c.header("X-Content-Type-Options", "nosniff");
-  c.header("X-Frame-Options", "DENY");
-  c.header("Referrer-Policy", "strict-origin-when-cross-origin");
-  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=(self), payment=()");
-  c.header("Cross-Origin-Opener-Policy", "same-origin");
-  c.header(
-    "Content-Security-Policy",
-    [
-      "default-src 'self'",
-      "script-src 'self'",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob:",
-      "connect-src 'self'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "object-src 'none'",
-    ].join("; "),
-  );
-  if (new URL(c.req.url).protocol === "https:") {
-    c.header("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
-  }
-});
-
-/** Blocks cross-site state-changing requests (CSRF) even though cookies are SameSite. */
-app.use("/api/*", async (c, next) => {
-  const method = c.req.method.toUpperCase();
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
-
-  const origin = c.req.header("origin");
-  if (!origin) {
-    throw new Error("Blocked: missing Origin header on a state-changing request.");
-  }
-  const expectedHost = c.req.header("host");
-  let originHost = "";
-  try {
-    originHost = new URL(origin).host;
-  } catch {
-    throw new Error("Blocked: invalid Origin header.");
-  }
-  if (originHost !== expectedHost) {
-    // Vite's dev proxy rewrites the host, so loopback origins are trusted in development.
-    const loopback = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(originHost);
-    if (!loopback) throw new Error("Blocked: cross-origin request rejected.");
-  }
-  await next();
-});
-
-app.onError((err, c) => {
-  if (err instanceof HttpError) return c.json({ error: err.message }, err.status as any);
-  if (err instanceof RateLimitError) return c.json({ error: err.message }, 429);
-  const message = err instanceof Error ? err.message : "Something went wrong.";
-  if (message.startsWith("Blocked:")) return c.json({ error: "Request blocked." }, 403);
-  console.error("[api]", err);
-  return c.json({ error: "Something went wrong on our side. Please try again." }, 500);
-});
-
-app.notFound((c) => c.json({ error: "Not found." }, 404));
-
-/* ---------------------------------- routes -------------------------------- */
-
-app.get("/api/health", (c) => c.json({ ok: true, time: Date.now() }));
-app.route("/api", authRoutes);
-app.route("/api", catalogRoutes);
-app.route("/api", orderRoutes);
-app.route("/api", storeRoutes);
+const app = createApiApp();
 
 /* ------------------------------ static frontend --------------------------- */
 
@@ -97,7 +30,6 @@ app.get("*", async (c) => {
   const pathname = decodeURIComponent(new URL(c.req.url).pathname);
   if (pathname.includes("..")) return c.text("Not found", 404);
 
-  const file = (relative: string) => Bun.file(join(DIST, relative));
   const isFile = (path: string) => {
     try {
       return statSync(path).isFile();
@@ -114,32 +46,79 @@ app.get("*", async (c) => {
         : pathname.startsWith("/images/")
           ? "public, max-age=300"
           : "public, max-age=3600";
-      return new Response(file(pathname), { headers: { "Cache-Control": cacheControl } });
+      const contentType = MIME[extname(candidate).toLowerCase()] ?? "application/octet-stream";
+      return new Response(readFileSync(candidate), {
+        headers: { "Content-Type": contentType, "Cache-Control": cacheControl },
+      });
     }
   }
 
-  if (!isFile(join(DIST, "index.html"))) {
+  const indexPath = join(DIST, "index.html");
+  if (!existsSync(indexPath) || !isFile(indexPath)) {
     return c.html(
       `<body style="font-family:system-ui;background:#14100d;color:#fff8f1;padding:48px">
          <h1>FoodiesCart API is running</h1>
-         <p>The frontend hasn't been built yet. Run <code>bun run build</code> or use <code>bun run dev</code>.</p>
+         <p>The frontend hasn't been built yet. Run <code>npm run build</code> or use <code>bun run dev</code>.</p>
        </body>`,
       200,
     );
   }
 
-  return new Response(file("index.html"), {
+  return new Response(readFileSync(indexPath), {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" },
   });
 });
 
-mkdirSync(join(process.cwd(), "data"), { recursive: true });
+if (!process.env.TURSO_DATABASE_URL) {
+  mkdirSync(join(process.cwd(), "data"), { recursive: true });
+}
 
-const server = Bun.serve({
-  port: PORT,
-  hostname: "127.0.0.1",
-  fetch: app.fetch,
-  maxRequestBodySize: 1024 * 1024,
-});
+const bunGlobal = (globalThis as { Bun?: { serve: Function } }).Bun;
+if (bunGlobal?.serve) {
+  const server = bunGlobal.serve({
+    port: PORT,
+    hostname: "127.0.0.1",
+    fetch: app.fetch,
+    maxRequestBodySize: 1024 * 1024,
+  });
+  console.log(`FoodiesCart API + app → http://127.0.0.1:${server.port}${PROD ? " (production)" : ""}`);
+} else {
+  const server = createServer(async (req, res) => {
+    try {
+      const url = `http://${req.headers.host || `127.0.0.1:${PORT}`}${req.url || "/"}`;
+      const headers = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (Array.isArray(v)) {
+          for (const item of v) headers.append(k, item);
+        } else if (v !== undefined) {
+          headers.set(k, v);
+        }
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const method = req.method || "GET";
+      const body = method === "GET" || method === "HEAD" ? undefined : Buffer.concat(chunks);
 
-console.log(`FoodiesCart API + app → http://127.0.0.1:${server.port}${PROD ? " (production)" : ""}`);
+      const response = await app.fetch(new Request(url, { method, headers, body }));
+      res.statusCode = response.status;
+      response.headers.forEach((value, key) => {
+        if (key.toLowerCase() === "set-cookie") {
+          const existing = res.getHeader("set-cookie");
+          const list = Array.isArray(existing) ? existing : existing ? [String(existing)] : [];
+          res.setHeader("set-cookie", [...list, value]);
+        } else {
+          res.setHeader(key, value);
+        }
+      });
+      const buf = Buffer.from(await response.arrayBuffer());
+      res.end(buf);
+    } catch (err) {
+      console.error("[node-server]", err);
+      res.statusCode = 500;
+      res.end("Internal Server Error");
+    }
+  });
+  server.listen(PORT, "127.0.0.1", () => {
+    console.log(`FoodiesCart API + app → http://127.0.0.1:${PORT}${PROD ? " (production)" : ""}`);
+  });
+}
